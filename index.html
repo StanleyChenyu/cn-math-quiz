@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识图谱 · 自测</title>
+<style>
+body{font-family:serif;background:#fff;color:#000;margin:0;padding:10px 12px;font-size:20px;line-height:1.65}
+h1{font-size:25px;margin:2px 0 8px;border-bottom:2px solid #000;padding-bottom:5px}
+h2{font-size:21px;margin:12px 0 6px}
+input,select,button{font-family:inherit;font-size:19px;border:2px solid #000;background:#fff;color:#000;padding:6px 9px;margin:4px 4px 4px 0}
+button{cursor:pointer;font-weight:bold}
+button:active{background:#000;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0}
+.q{border:2px solid #000;padding:10px;margin:8px 0;white-space:pre-wrap}
+.ansbox{border-top:1px dashed #000;margin-top:10px;padding-top:8px}
+.ok{font-weight:bold}
+.bad{font-weight:bold;text-decoration:underline}
+small{font-size:14px}
+a{color:#000}
+.bar{background:#000;color:#fff;padding:5px 8px;font-size:17px;margin:6px 0}
+.item{border:1px solid #000;padding:6px;margin:5px 0}
+</style></head><body>
+<h1>知识图谱 · 自测</h1>
+<div class="row">
+<select id="subj"></select>
+<select id="grade"></select>
+<select id="cnt"><option value="5">5题</option><option value="10">10题</option><option value="20">20题</option></select>
+<button onclick="start()">开始自测</button>
+</div>
+<div class="row">
+<input id="q" placeholder="查知识点：分数、光合作用" style="flex:1;min-width:200px">
+<button onclick="doSearch()">搜索</button>
+</div>
+<div id="out"></div>
+<script src="data.js"></script>
+<script>
+const D=window.KG_DATA, SUBJ=D.subj, ITEMS=D.items, TNAMES=D.topics;
+const out=document.getElementById('out');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+let quizList=[], idx=0, right=0;
+function init(){
+  const s=document.getElementById('subj');
+  const o=document.createElement('option');o.value='all';o.textContent='全部学科';s.append(o);
+  for(const k in SUBJ){const x=document.createElement('option');x.value=k;x.textContent=SUBJ[k];s.append(x);}
+  const g=document.getElementById('grade');
+  const og=document.createElement('option');og.value='';og.textContent='全部年级';g.append(og);
+  for(let i=1;i<=16;i++){const x=document.createElement('option');x.value=i;x.textContent=i+'年级/册';g.append(x);}
+  start();
+}
+function start(){
+  const s=document.getElementById('subj').value;
+  const g=document.getElementById('grade').value;
+  const n=+document.getElementById('cnt').value;
+  let pool=ITEMS.filter(x=>s==='all'||x.s===s);
+  if(g) pool=pool.filter(x=>String(x.g)===g);
+  pool=shuffle(pool.slice());
+  quizList=pool.slice(0,n);
+  idx=0;right=0;show();
+}
+function show(){
+  if(!quizList.length){out.innerHTML='<div>没有可用题目</div>';return;}
+  if(idx>=quizList.length){finish();return;}
+  const q=quizList[idx];
+  out.innerHTML='<div class="bar">第 '+(idx+1)+' / '+quizList.length+' 题　·　'+right+' 题答对　·　['+esc(q.n)+']</div>'+
+    '<div class="q" id="qt">'+esc(q.p)+'</div>'+
+    '<div class="row"><input id="inp" placeholder="在此输入答案" style="flex:1;min-width:180px" autocomplete="off">'+
+    '<button onclick="submit()">提交</button></div>'+
+    '<div id="fb"></div>';
+  const inp=document.getElementById('inp');
+  inp.focus();
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+}
+function submit(){
+  const q=quizList[idx];
+  const val=(document.getElementById('inp').value||'').trim();
+  const ok=val===String(q.a).trim();
+  if(ok)right++;
+  document.querySelector('.bar').textContent='第 '+(idx+1)+' / '+quizList.length+' 题　·　'+right+' 题答对';
+  document.getElementById('fb').innerHTML='<div class="ansbox">'+
+    '<div class="'+(ok?'ok':'bad')+'">'+(ok?'答对了':'答错了')+'</div>'+
+    '<div>正确答案：'+esc(q.a)+'</div>'+
+    (q.e?'<div><small>解析：'+esc(q.e)+'</small></div>':'')+
+    '<div class="row"><button onclick="next()">'+(idx+1>=quizList.length?'查看成绩':'下一题')+'</button></div></div>';
+}
+function next(){idx++;show();}
+function finish(){
+  const pct=Math.round(right/quizList.length*100);
+  out.innerHTML='<div class="bar">自测完成</div><h2>答对 '+right+' / '+quizList.length+' 题　·　正确率 '+pct+'%</h2>'+
+    '<div class="row"><button onclick="start()">再来一组</button></div>';
+}
+function doSearch(){
+  const q=(document.getElementById('q').value||'').trim().toLowerCase();
+  if(!q){out.innerHTML='<div>请输入关键词</div>';return;}
+  const s=document.getElementById('subj').value;
+  let r=Object.entries(TNAMES).filter(([id,n])=>n.toLowerCase().includes(q));
+  if(s!=='all') r=r.filter(([id])=>{const it=ITEMS.find(x=>x.t===id);return it&&it.s===s;});
+  r=r.slice(0,40);
+  out.innerHTML='<h2>搜索结果（'+r.length+'）</h2>'+
+    r.map(([id,n])=>'<div class="item"><a href="javascript:void(0)" onclick="detail(&#39;'+id+'&#39;)">'+esc(n)+'</a></div>').join('')||'<div>无结果</div>';
+}
+function detail(id){
+  const it=ITEMS.find(x=>x.t===id);
+  const pre=D.deps.filter(d=>d[1]===id).map(d=>TNAMES[d[0]]).filter(Boolean);
+  const nxt=D.deps.filter(d=>d[0]===id).map(d=>TNAMES[d[1]]).filter(Boolean);
+  out.innerHTML='<h2>'+esc(TNAMES[id]||id)+'</h2>'+
+    '<p><small>'+esc(SUBJ[it?it.s:'math']||'')+(it?' · '+it.g+'年级/册':'')+'</small></p>'+
+    (pre.length?'<h2>先修知识点</h2>'+pre.map(n=>'<div class="item">'+esc(n)+'</div>').join(''):'')+
+    (nxt.length?'<h2>后继知识点</h2>'+nxt.map(n=>'<div class="item">'+esc(n)+'</div>').join(''):'')+
+    '<div class="row"><button onclick="back()">返回</button></div>';
+}
+function back(){start();}
+init();
+</script></body></html>
